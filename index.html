@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Квадратич-Бот 4.2</title>
+    <style>
+        :root { --primary: #2563eb; --success: #16a34a; --error: #dc2626; --bg: #f8fafc; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .bot-container { background: white; width: 100%; max-width: 600px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); overflow: hidden; display: flex; flex-direction: column; height: 95vh; }
+        .header { background: var(--primary); color: white; padding: 15px; text-align: center; }
+        .theory-box { background: #eff6ff; padding: 15px; font-size: 14px; border-bottom: 2px solid #dbeafe; line-height: 1.5; color: #1e293b; }
+        .chat-area { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .msg { padding: 10px 15px; border-radius: 12px; max-width: 85%; font-size: 15px; }
+        .bot-msg { background: #f1f5f9; align-self: flex-start; color: #1e293b; border-bottom-left-radius: 2px; }
+        .user-msg { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .input-area { padding: 15px; background: white; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 10px; }
+        .input-row { display: flex; gap: 8px; }
+        input { flex: 1; padding: 10px; border: 2px solid #cbd5e1; border-radius: 8px; outline: none; }
+        button { padding: 10px 15px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        .test-btn { background: #ffffff; color: #1e293b; border: 2px solid #cbd5e1; padding: 12px; text-align: left; transition: 0.2s; font-size: 14px; cursor: pointer; margin-bottom: 5px; width: 100%; }
+        .test-btn:hover { border-color: var(--primary); background: #f1f5f9; }
+        .formula { color: #1d4ed8; font-weight: bold; background: #dbeafe; padding: 1px 4px; border-radius: 4px; white-space: nowrap; }
+    </style>
+</head>
+<body>
+
+<div class="bot-container">
+    <div class="header"><b>🤖 Твій математичний «Квадратич»</b></div>
+    
+    <div class="theory-box">
+        Квадратне рівняння виглядає так: <span class="formula">ax² + bx + c = 0</span> <br><br>
+        Дискримінант (<b>D</b>) — це такий собі «детектор», який заздалегідь каже нам, скільки коренів має рівняння і чи варто взагалі витрачати на нього час. Що він нам каже?<br>
+        ✅ <b>D > 0</b> — Ура! Маємо два різні корені.<br>
+        🟡 <b>D = 0</b> — Рівняння має один корінь (або два однакові).<br>
+        ❌ <b>D < 0</b> — Відпочиваємо. Коренів немає (серед дійсних чисел).<br>
+        <hr style="border:0; border-top:1px solid #cbd5e1; margin: 8px 0">
+        Формула: <span class="formula">D = b² - 4ac</span><br>
+        Корені: <span class="formula">x = (-b ± √D) / 2a</span><br>
+        💡 <i>А якщо <b>D = 0</b>, то все просто:</i> <span class="formula">x = -b / 2a</span>
+    </div>
+
+    <div id="chat" class="chat-area">
+        <div class="msg bot-msg">Привіт! Я Квадратич. Давай розв'яжемо три рівняння разом, а потім пройдемо тест!</div>
+    </div>
+
+    <div class="input-area" id="inputZone">
+        <div class="input-row">
+            <input type="text" id="userInput" placeholder="Твоя відповідь..." autocomplete="off">
+            <button onclick="checkStep()">ОК</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const chat = document.getElementById('chat');
+    const input = document.getElementById('userInput');
+    const inputZone = document.getElementById('inputZone');
+
+    const levels = [
+        { eq: "x² - 6x + 8 = 0", a: 1, b: -6, c: 8, d: 4, roots: 2, ans: ["2,4", "4,2", "2;4", "4;2"] },
+        { eq: "x² + 4x + 4 = 0", a: 1, b: 4, c: 4, d: 0, roots: 1, ans: ["-2"] },
+        { eq: "x² + 2x + 5 = 0", a: 1, b: 2, c: 5, d: -16, roots: 0, ans: ["немає", "0", "жодного", "нуль"] }
+    ];
+
+    let currentLevel = 0;
+    let currentStep = 'coeffs'; 
+
+    function addMsg(text, type) {
+        const div = document.createElement('div');
+        div.className = `msg ${type}-msg`;
+        div.innerHTML = text;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    function startLevel() {
+        addMsg(`📟 <b>Завдання №${currentLevel + 1}:</b> ${levels[currentLevel].eq}`, 'bot');
+        addMsg("<b>Крок 1:</b> Напиши коефіцієнти <b>a, b, c</b> через кому.", 'bot');
+    }
+
+    startLevel();
+
+    function checkStep() {
+        const raw = input.value.trim().toLowerCase();
+        const clean = raw.replace(/\s/g, '');
+        if (!raw) return;
+
+        addMsg(raw, 'user');
+        input.value = '';
+
+        const task = levels[currentLevel];
+
+        setTimeout(() => {
+            if (currentStep === 'coeffs') {
+                if (clean.startsWith('0,') || clean === '0') {
+                    addMsg("⚠️ <b>Помилка!</b> Якщо <b>a = 0</b>, рівняння не квадратне. Спробуй ще раз!", "bot");
+                    return;
+                }
+                if (clean === `${task.a},${task.b},${task.c}`) {
+                    addMsg("✅ Вірно! Тепер знайдемо Дискримінант.", "bot");
+                    addMsg("Чому дорівнює <b>D</b>?", "bot");
+                    currentStep = 'discr';
+                } else { addMsg("❌ Неправильні коефіцієнти. Перевір знаки!", "bot"); }
+            } 
+            else if (currentStep === 'discr') {
+                if (parseInt(clean) === task.d) {
+                    addMsg(`✅ Так, D = ${task.d}.`, "bot");
+                    addMsg("<b>Підказка:</b> Якщо дискримінант менше 0 — жодного кореня, 0 — один і більше 0 — два.", "bot");
+                    addMsg("Скільки коренів має рівняння?", "bot");
+                    currentStep = 'count';
+                } else { addMsg(`❌ Помилка. D = (${task.b})² - 4·${task.a}·${task.c}`, "bot"); }
+            }
+            else if (currentStep === 'count') {
+                const isNoRoots = (clean === '0' || clean.includes('жодн') || clean.includes('нема'));
+                if ((task.roots === 0 && isNoRoots) || parseInt(clean) === task.roots) {
+                    addMsg("✅ Правильно!", "bot");
+                    if (task.roots === 0) { nextLevel(); } 
+                    else { addMsg("Знайди корінь (або два через кому):", "bot"); currentStep = 'final'; }
+                } else { addMsg("❌ Невірно. Подивись на підказку вище.", "bot"); }
+            }
+            else if (currentStep === 'final') {
+                if (task.ans.includes(clean)) {
+                    addMsg("🏆 Чудово! Рівняння розв'язане.", "bot");
+                    nextLevel();
+                } else { addMsg("❌ Неправильно. Скористайся формулами з довідки.", "bot"); }
+            }
+        }, 500);
+    }
+
+    function nextLevel() {
+        currentLevel++;
+        currentStep = 'coeffs';
+        if (currentLevel < levels.length) { setTimeout(startLevel, 1200); } 
+        else { setTimeout(startTest, 1200); }
+    }
+
+    function startTest() {
+        addMsg("🏁 <b>Фінальний тест!</b> Обери правильну відповідь:", "bot");
+        renderTest(1);
+    }
+
+    function renderTest(q) {
+        if (q === 1) {
+            addMsg("<b>Питання 1:</b> Чому дорівнює D у рівнянні x² - 2x + 1 = 0?", "bot");
+            inputZone.innerHTML = `
+                <button class="test-btn" onclick="checkTest(1, '0')">А) D = 0</button>
+                <button class="test-btn" onclick="checkTest(1, '4')">Б) D = 4</button>
+                <button class="test-btn" onclick="checkTest(1, '-2')">В) D = -2</button>
+            `;
+        } else if (q === 2) {
+            addMsg("<b>Питання 2:</b> Скільки коренів має рівняння, якщо D = 10?", "bot");
+            inputZone.innerHTML = `
+                <button class="test-btn" onclick="checkTest(2, '2')">А) Два різні корені</button>
+                <button class="test-btn" onclick="checkTest(2, '1')">Б) Один корінь</button>
+                <button class="test-btn" onclick="checkTest(2, '0')">В) Жодного кореня</button>
+            `;
+        }
+    }
+
+    function checkTest(q, ans) {
+        if (q === 1) {
+            if (ans === '0') { addMsg("✅ Правильно! D = 4 - 4 = 0.", "bot"); renderTest(2); }
+            else { addMsg("❌ Спробуй ще раз!", "bot"); }
+        } else if (q === 2) {
+            if (ans === '2') {
+                addMsg("✅ Точно! 10 > 0, тому маємо 2 корені.", "bot");
+                addMsg("🏆 <b>Вітаю!</b> Тренажер завершено. Ти молодець! 😎", "bot");
+                inputZone.innerHTML = `<b style="color:var(--success); padding: 10px; display: block; text-align: center;">🎉 Місію виконано!</b>`;
+            } else { addMsg("❌ Невірно. Згадай «світлофор» дискримінанта!", "bot"); }
+        }
+    }
+</script>
+
+</body>
+</html>
